@@ -11,6 +11,7 @@ from .runtime import process_environment
 OPERATIONS = {
     'Four stems': ['-s', '-n', '4'],
     'Vocals + accompaniment': ['-s', '-n', '2'],
+    'Twelve stems (DeFormer)': ['-s', '--engine', 'deformer', '-n', '12'],
     'Analyze local audio': ['--analyze'],
     'Download audio': ['-a'],
     'Compatible MP4': ['-v'],
@@ -28,7 +29,7 @@ def command_for(source, operation, output, metadata=False, analyze=True):
         if not output.strip():
             raise ValueError('Choose an output folder.')
         command += ['-o', output]
-    if operation in ('Four stems', 'Vocals + accompaniment') and not analyze:
+    if operation in ('Four stems', 'Vocals + accompaniment', 'Twelve stems (DeFormer)') and not analyze:
         command.append('--no-analysis')
     if metadata and operation != 'Analyze local audio':
         command.append('--metadata')
@@ -75,7 +76,7 @@ class Desktop:
         self.progress.grid(row=8, column=0, columnspan=3, sticky='ew', pady=(0, 10))
         self.log = scrolledtext.ScrolledText(frame, height=12, state='disabled', wrap='word')
         self.log.grid(row=9, column=0, columnspan=3, sticky='nsew')
-        ttk.Label(frame, text='Development build. Pretrained model licensing is unresolved; see the model notes before commercial use.',
+        ttk.Label(frame, text='Development build. Demucs weight licensing is unresolved; DeFormer is CC-BY-NC. See model notes before commercial use.',
                   wraplength=680).grid(row=10, column=0, columnspan=3, sticky='w', pady=(12, 0))
         ttk.Button(frame, text='Model licence notes', command=self.model_notes).grid(row=11, column=0, columnspan=2, sticky='w', pady=(8, 0))
         self.poll_id = root.after(100, self.poll)

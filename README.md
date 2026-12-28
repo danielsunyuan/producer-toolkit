@@ -55,6 +55,9 @@ ptk "/path/to/song.wav" -s -o "$HOME/Music/PTK"
 ptk "/path/to/song.wav" -s -n 2 -o "$HOME/Music/PTK"
 # Legacy aliases -acca and -inst both produce this two-stem pair.
 
+# Optional 12-stem DeFormer (install producer-toolkit[deformer] first; CC-BY-NC)
+ptk "/path/to/song.wav" -s --engine deformer -n 12 -o "$HOME/Music/PTK"
+
 # Skip estimated BPM/key metadata
 ptk "/path/to/song.wav" -s --no-analysis
 
@@ -72,7 +75,9 @@ CPU is the default for compatibility. `--device mps` and `--device cuda` are ava
 
 Downloads use title plus source ID to reduce name collisions, and save only the media file by default. Add `--metadata` to also save a provenance JSON sidecar. Stem folders contain stable stem filenames and `manifest.json`. Outputs are never silently overwritten: choose another output directory for a rerun. Every requested stem must exist and have matching length, sample rate and channel count before success is reported. Only job-owned temporary storage is cleaned up.
 
-BPM/key are estimates. Failed detection is `null`/`unknown`, not an invented 120 BPM or C. WAV conversion does not restore detail absent from the source. Separation requires a model checkpoint; the doctor command reports whether htdemucs is cached without loading or downloading it.
+BPM/key are estimates. Failed detection is `null`/`unknown`, not an invented 120 BPM or C. WAV conversion does not restore detail absent from the source. Separation requires a model checkpoint; the doctor command reports whether htdemucs and optional DeFormer checkpoints are cached without loading or downloading them.
+
+Demucs remains the default engine (`-n 2` or `-n 4`). Optional DeFormer (`--engine deformer`) writes twelve aligned stems (`drums`, `bass`, `vocals`, `piano`, `ac_guitar`, `e_guitar`, `wind`, `pitched_perc`, `keys`, `sitar`, `sfx`, `strings`) into a `*_deformer_stems/` folder. DeFormer code and weights are CC-BY-NC 4.0; see [THIRD_PARTY.md](THIRD_PARTY.md) and [docs/INSTALL.md](docs/INSTALL.md#optional-deformer-12-stems).
 
 Playlist-only inputs are rejected. A single video link with playlist parameters processes only that video. The local experimental transcript/playlist additions in the previous checkout have not been integrated into this release; those original files remain untouched. Spleeter and the unrelated legacy directory-tree flag are not part of this repaired CLI.
 
@@ -102,9 +107,9 @@ Offline regression tests verify preservation of unrelated files, missing/partial
 
 ## How it works
 
-The CLI selects a download, local analysis or separation operation. yt-dlp resolves a single source into job-specific temporary storage; FFmpeg converts audio. Demucs runs through the same Python interpreter as PTK. SoundFile checks output metadata before files are published, while librosa provides optional tempo/key estimates. Exclusive file creation prevents silent replacement; failure cleanup removes only artifacts created by that job.
+The CLI selects a download, local analysis or separation operation. yt-dlp resolves a single source into job-specific temporary storage; FFmpeg converts audio. Demucs (default) or optional DeFormer runs through the same Python interpreter as PTK. SoundFile checks output metadata before files are published, while librosa provides optional tempo/key estimates. Exclusive file creation prevents silent replacement; failure cleanup removes only artifacts created by that job.
 
-This project integrates pretrained Demucs models; it does not train a separation model. There is no supported GUI, transcript mode, batch playlist mode or native Ableton project export. Use media you own or have permission to process.
+This project integrates pretrained Demucs models and can optionally call DeFormer; it does not train a separation model. There is no supported GUI beyond the local Tk window, transcript mode, batch playlist mode or native Ableton project export. Use media you own or have permission to process.
 
 See [testing instructions](tests/README.md), [verification results](docs/VERIFICATION.md) and [release notes](CHANGELOG.md).
 

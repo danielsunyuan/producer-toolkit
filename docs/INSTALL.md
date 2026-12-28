@@ -22,9 +22,32 @@ Keep yt-dlp and its EJS dependencies current and make Deno or Node 22+ available
 
 ## Stem separation
 
-The first separation fetches the pretrained htdemucs checkpoint. Allow network access and check available disk space. If fetching fails, retry after resolving the reported connection error; do not delete unrelated cached models.
+The first Demucs separation fetches the pretrained htdemucs checkpoint. Allow network access and check available disk space. If fetching fails, retry after resolving the reported connection error; do not delete unrelated cached models.
 
 CPU is the default and tested path. MPS/CUDA are optional and require a compatible system; compatibility and speed are not guaranteed. Existing outputs are preserved: choose a fresh output directory to repeat a job.
+
+### Optional DeFormer (12 stems)
+
+DeFormer is not installed by default (CC-BY-NC 4.0). After installing PTK:
+
+```sh
+python -m pip install 'producer-toolkit[deformer]'
+# or: python -m pip install 'git+https://github.com/facebookresearch/DeFormer.git'
+```
+
+Accept the model terms at https://huggingface.co/facebook/DeFormer if prompted. The first DeFormer run downloads a release checkpoint into `~/.cache/ptk/deformer/` (override with `PTK_CACHE_DIR`, `PTK_DEFORMER_CKPT`, or `--ckpt`). Example:
+
+```sh
+ptk "/path/to/song.wav" -s --engine deformer -n 12 --no-analysis -o "$HOME/Music/PTK"
+ptk doctor   # reports whether DeFormer and cached checkpoints are present
+```
+
+Prefer `--device cuda` on an NVIDIA GPU (for example RTX 2080 Ti) or `--device mps` on Apple Silicon when available. CPU inference works for short clips but needs a large RAM budget: DeFormer-S was observed to exceed ~14 GiB RSS during a one-second CPU separation on Linux, so constrained containers may be OOM-killed even though the weights alone are ~176 MiB. DeFormer-S (`--deformer-model s`, default) is the lightest release; `m`, `paper`, and `paper_adv` are larger.
+
+```sh
+# Opt-in real inference smoke (generated tone only; not a music-quality check)
+python tools/smoke_deformer.py
+```
 
 ## Analysis
 

@@ -1,5 +1,6 @@
 # 1.2.0.dev0 — unreleased
 
+- Add optional Meta FAIR DeFormer 12-stem separation (`--engine deformer`) alongside Demucs.
 - Reject silent, constant and non-finite separation inputs before loading the model.
 - Lock reference dependencies, consolidate package metadata and exclude test media from wheels.
 - Publish complete files without clobbering and serialize stem jobs sharing an output folder.

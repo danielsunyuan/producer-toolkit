@@ -64,8 +64,11 @@ class ChildEnvironmentTests(unittest.TestCase):
         from unittest.mock import patch
         from producer_toolkit.runtime import process_environment
         with patch.dict(os.environ, {'OPENAI_API_KEY': 'fixture-only', 'GITHUB_TOKEN': 'fixture-only',
-                                      'NOTION_API_KEY': 'fixture-only', 'TORCH_HOME': 'model-cache'}):
+                                      'NOTION_API_KEY': 'fixture-only', 'TORCH_HOME': 'model-cache',
+                                      'HF_TOKEN': 'hf-fixture', 'PTK_DEFORMER_CKPT': '/tmp/ckpt.pt'}):
             environment = process_environment()
         self.assertTrue(set(environment).isdisjoint({'OPENAI_API_KEY', 'GITHUB_TOKEN', 'NOTION_API_KEY'}),
                         'Service credentials must not be forwarded to media workers')
         self.assertEqual(environment['TORCH_HOME'], 'model-cache')
+        self.assertEqual(environment['HF_TOKEN'], 'hf-fixture')
+        self.assertEqual(environment['PTK_DEFORMER_CKPT'], '/tmp/ckpt.pt')

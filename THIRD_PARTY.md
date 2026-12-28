@@ -2,11 +2,15 @@
 
 PTK's MIT licence covers PTK code. It does not replace dependencies' licences or establish rights in downloaded media and pretrained model weights.
 
-## Model licence remains unresolved
+## Model licence remains unresolved (Demucs)
 
-The maintained [Demucs licence note](https://github.com/adefossez/demucs#license) distinguishes MIT-licensed code from pretrained weights. The maintainer explicitly states that the weights' licence is unclear because some training data were research-only and that they cannot grant the needed rights. PTK uses the pretrained `htdemucs` model; it does not train or bundle weights.
+The maintained [Demucs licence note](https://github.com/adefossez/demucs#license) distinguishes MIT-licensed code from pretrained weights. The maintainer explicitly states that the weights' licence is unclear because some training data were research-only and that they cannot grant the needed rights. PTK uses the pretrained `htdemucs` model by default; it does not train or bundle weights.
 
 Do not represent commercial use or redistribution of these weights as cleared. A commercial or bundled release needs clarification from the relevant rights holders or a replacement model with suitable, explicit terms. Downloading a checkpoint successfully is not evidence of a licence grant. This issue is still open.
+
+## Optional DeFormer (CC-BY-NC 4.0)
+
+PTK can optionally call [Meta FAIR DeFormer](https://github.com/facebookresearch/DeFormer) for 12 instrument-family stems. DeFormer code and the [Hugging Face checkpoints](https://huggingface.co/facebook/DeFormer) are licensed under **CC-BY-NC 4.0** (non-commercial). PTK does not bundle DeFormer or its weights. Installing `producer-toolkit[deformer]` or downloading a checkpoint does not grant commercial rights. Review the upstream LICENSE and Hugging Face model card before any non-research use.
 
 ## Dependency review
 
