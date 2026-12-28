@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "producer-toolkit"
 dynamic = ["version"]
-description = "A command-line toolkit for music producers to download audio/video from YouTube and extract stems using Demucs"
+description = "A command-line toolkit for music producers to download audio/video from YouTube and extract stems using Demucs or optional DeFormer"
 authors = [
     {name = "Daniel", email = "danielsunyuan@gmail.com"},
 ]
@@ -22,7 +22,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Topic :: Multimedia :: Sound/Audio",
 ]
-keywords = ["audio", "music", "youtube", "demucs", "stems", "separation", "download"]
+keywords = ["audio", "music", "youtube", "demucs", "deformer", "stems", "separation", "download"]
 
 dependencies = [
     "yt-dlp[default]>=2026.10.26",
@@ -35,6 +35,12 @@ dependencies = [
     "torch>=2.0.0",
     "torchaudio>=2.0.0",
     "torchcodec>=0.8.0",
+]
+
+[project.optional-dependencies]
+deformer = [
+    "deformer @ git+https://github.com/facebookresearch/DeFormer.git@23e0b72043e043aa1e42f971c7fc40c1489ec874",
+    "huggingface-hub>=0.23.0",
 ]
 
 [project.scripts]

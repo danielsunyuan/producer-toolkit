@@ -25,6 +25,20 @@ def doctor():
     torch_home = Path(os.environ.get("TORCH_HOME", Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "torch"))
     checkpoint = torch_home / "hub" / "checkpoints" / "955717e8-8726e21a.th"
     print(f"Legacy htdemucs checkpoint: {checkpoint} ({'cached' if checkpoint.is_file() else 'not found; installed Demucs may use a different cache'})")
+    from .processor.deformer_processor import RELEASE_CHECKPOINTS, default_cache_dir, require_deformer
+    try:
+        require_deformer()
+        status = importlib.metadata.version("deformer")
+    except (RuntimeError, importlib.metadata.PackageNotFoundError):
+        status = "not installed or unsupported (optional; see docs/INSTALL.md)"
+    print(f"deformer: {status}")
+    deformer_cache = default_cache_dir()
+    cached = [name for name in RELEASE_CHECKPOINTS.values() if (deformer_cache / name).is_file()]
+    print(f"DeFormer checkpoints: {', '.join(cached) or 'none cached'} in {deformer_cache}")
+    env_ckpt = os.environ.get("PTK_DEFORMER_CKPT")
+    if env_ckpt:
+        path = Path(env_ckpt).expanduser()
+        print(f"PTK_DEFORMER_CKPT: {path} ({'present' if path.is_file() else 'missing'})")
     print("Diagnostics do not test live downloads or model inference.")
     return 0 if shutil.which("ffmpeg") and all(importlib.util.find_spec(n) for n in ("yt_dlp", "demucs", "soundfile")) else 1
 
@@ -41,10 +55,16 @@ def main(argv=None):
     modes.add_argument("-acca", "--accapella", action="store_true", help="Extract vocals and accompaniment")
     modes.add_argument("-inst", "--instrumental", action="store_true", help="Extract accompaniment and vocals")
     parser.add_argument("-o", "--output-dir", type=Path, default=Path.home() / "Downloads")
-    parser.add_argument("-n", "--num-stems", type=int, choices=(2, 4), default=4)
+    parser.add_argument("-n", "--num-stems", type=int, choices=(2, 4, 12), default=None,
+                        help="Stem count: 2 or 4 for Demucs (default 4); 12 for DeFormer (default)")
     parser.add_argument("--no-analysis", action="store_true", help="Skip estimated BPM/key metadata")
     parser.add_argument("--analyze", action="store_true", help="Analyze local audio without separation")
-    parser.add_argument("--engine", choices=("demucs",), default="demucs")
+    parser.add_argument("--engine", choices=("demucs", "deformer"), default="demucs",
+                        help="Separation backend: demucs (default, 2/4 stems) or deformer (12 stems, optional, CC-BY-NC)")
+    parser.add_argument("--ckpt", type=Path, default=None,
+                        help="DeFormer checkpoint path (overrides --deformer-model and PTK_DEFORMER_CKPT)")
+    parser.add_argument("--deformer-model", choices=("s", "m", "paper", "paper_adv"), default=None,
+                        help="Hugging Face DeFormer release when --ckpt is omitted (default: s, or PTK_DEFORMER_CKPT)")
     parser.add_argument("--device", choices=("cpu", "mps", "cuda"), default="cpu")
     parser.add_argument("--video-quality", choices=("compatible", "best"), default=None,
                         help="With -v: compatible (default) preserves resolution/fps, converts if needed; best copies source streams (container may vary); AV1/VP9 may not import into some editors")
@@ -56,6 +76,23 @@ def main(argv=None):
     options = parser.parse_args(argv)
     if options.video_quality is not None and not options.video:
         parser.error("--video-quality requires -v/--video")
+    if options.ckpt is not None and options.engine != "deformer":
+        parser.error("--ckpt requires --engine deformer")
+    if options.deformer_model is not None and options.engine != "deformer":
+        parser.error("--deformer-model requires --engine deformer")
+    separating = options.stems or options.accapella or options.instrumental
+    if options.engine == "deformer":
+        if options.accapella or options.instrumental:
+            parser.error("DeFormer does not support -acca/-inst; use Demucs (--engine demucs -n 2) for vocals/accompaniment.")
+        if not options.stems:
+            parser.error("--engine deformer requires -s/--stems")
+        if options.num_stems not in (None, 12):
+            parser.error("DeFormer separates 12 stems; use -n 12 or omit -n with --engine deformer.")
+        stem_number = 12
+    else:
+        if separating and options.num_stems == 12:
+            parser.error("12 stems require --engine deformer")
+        stem_number = 2 if options.accapella or options.instrumental else (options.num_stems or 4)
     try:
         limits = Limits(options.max_duration, int(options.max_size_mb * 1024**2), int(options.min_free_mb * 1024**2))
         is_url = urlparse(options.source).scheme in ("http", "https")
@@ -72,19 +109,29 @@ def main(argv=None):
             bpm, key = analyze_audio(str(local))
             print(json.dumps({"status": "estimated" if bpm is not None and key is not None else "unknown", "bpm": bpm, "key": key}, indent=2))
             return 0
+        if separating and options.engine == "deformer":
+            from .processor.deformer_processor import local_checkpoint, require_deformer
+            require_deformer()
+            local_checkpoint(options.ckpt, options.deformer_model)
         output = options.output_dir.expanduser().resolve()
         output.mkdir(parents=True, exist_ok=True)
-        if options.stems or options.accapella or options.instrumental:
-            from .processor.demucs_processor import extract_stems
+        if separating:
+            if options.engine == "deformer":
+                from .processor.deformer_processor import extract_stems
+                extra = {"ckpt": options.ckpt, "model": options.deformer_model}
+                suffix = "_deformer_stems"
+            else:
+                from .processor.demucs_processor import extract_stems
+                extra = {}
+                suffix = "_stems"
             if local is None:
                 from .downloader.download import download_audio
                 print("Downloading source audio…", flush=True)
                 local = Path(download_audio(options.source, output, analyze_features=False, metadata=options.metadata, limits=limits))
-            stem_output = output / (local.stem + "_stems")
-            print(f"Separating stems using {options.device}…", flush=True)
-            extract_stems(str(local), str(stem_output),
-                          stem_number=2 if options.accapella or options.instrumental else options.num_stems,
-                          analyze_features=not options.no_analysis, device=options.device, limits=limits)
+            stem_output = output / (local.stem + suffix)
+            print(f"Separating stems with {options.engine} on {options.device}…", flush=True)
+            extract_stems(str(local), str(stem_output), stem_number=stem_number,
+                          analyze_features=not options.no_analysis, device=options.device, limits=limits, **extra)
             print(f"Stems ready: {stem_output}")
         elif is_url:
             from .downloader.download import download_audio, download_video
