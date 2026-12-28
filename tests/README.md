@@ -18,6 +18,7 @@ ptk --version
 ptk doctor
 ptk "/path/to/owned-audio.wav" -s --no-analysis -o ./smoke-four
 ptk "/path/to/owned-audio.wav" -s -n 2 --no-analysis -o ./smoke-two
+ptk "/path/to/owned-audio.wav" -s --engine deformer --no-analysis -o ./smoke-twelve
 ```
 
 Real separation requires the pretrained model, downloads it on first use and can take substantially longer than the offline suite. Check the exported files, manifest and source preservation. Use a permitted single-video URL to separately verify live downloading.
@@ -34,4 +35,4 @@ On Windows, run `python -m unittest tests.test_windows_launchers -v`. These netw
 
 For release verification, install the built wheel into an isolated environment and run `python tests/run_offline.py --installed`. The runner copies tests outside the checkout, verifies imports come from site-packages, and passes only test-relevant environment variables to child processes. It avoids inheriting unrelated service credentials. GitHub Actions runs this check against the locked macOS/Windows/Linux dependency sets.
 
-Real CPU inference is opt-in: `python tools/smoke_inference.py` generates a one-second tone and checks both Demucs stem modes, complete decoding/alignment and source preservation. For optional DeFormer, install `producer-toolkit[deformer]` (or the upstream package), ensure a checkpoint is available, then run `python tools/smoke_deformer.py`. GitHub workflow dispatch exposes the Demucs optional check. `python tools/smoke_desktop.py` performs a real desktop analysis job; a desktop display/Tk is required. Neither is a music-quality benchmark.
+Real CPU inference is opt-in: `python tools/smoke_inference.py` generates a one-second tone and checks both Demucs stem modes, complete decoding/alignment and source preservation. For optional DeFormer, install the pinned commit described in `docs/INSTALL.md`, then run `python tools/smoke_deformer.py [cpu|mps|cuda]`. GitHub workflow dispatch exposes the Demucs optional check. `python tools/smoke_desktop.py` performs a real desktop analysis job; a desktop display/Tk is required. Neither is a music-quality benchmark.

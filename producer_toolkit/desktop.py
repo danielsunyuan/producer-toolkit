@@ -93,6 +93,9 @@ class Desktop:
 
     def model_notes(self):
         import webbrowser
+        if self.operation.get() == 'Twelve stems (DeFormer)':
+            webbrowser.open('https://github.com/facebookresearch/DeFormer#license')
+            return
         webbrowser.open('https://github.com/adefossez/demucs#license')
 
     def run(self):

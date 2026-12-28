@@ -10,7 +10,7 @@ Do not represent commercial use or redistribution of these weights as cleared. A
 
 ## Optional DeFormer (CC-BY-NC 4.0)
 
-PTK can optionally call [Meta FAIR DeFormer](https://github.com/facebookresearch/DeFormer) for 12 instrument-family stems. DeFormer code and the [Hugging Face checkpoints](https://huggingface.co/facebook/DeFormer) are licensed under **CC-BY-NC 4.0** (non-commercial). PTK does not bundle DeFormer or its weights. Installing `producer-toolkit[deformer]` or downloading a checkpoint does not grant commercial rights. Review the upstream LICENSE and Hugging Face model card before any non-research use.
+PTK can optionally call [Meta FAIR DeFormer](https://github.com/facebookresearch/DeFormer) for 12 instrument-family stems. DeFormer code and the [Hugging Face checkpoints](https://huggingface.co/facebook/DeFormer) are licensed under **CC-BY-NC 4.0** (non-commercial). PTK does not bundle DeFormer or its weights. Installing the optional `deformer` extra or downloading a checkpoint does not grant commercial rights. Review the upstream LICENSE and Hugging Face model card before any non-research use.
 
 ## Dependency review
 

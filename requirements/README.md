@@ -16,4 +16,4 @@ The general `pip install .` / `pip install -r requirements.txt` paths use pyproj
 
 For Linux, retain the explicit `--extra-index-url https://download.pytorch.org/whl/cpu` header after regeneration. uv's CPU backend resolves that source implicitly; pip needs the index stated in the file. Hash checking remains required for every dependency.
 
-Optional DeFormer (`pip install 'producer-toolkit[deformer]'` or the upstream git URL) is not part of these locked sets. Install it into the same virtualenv after the locked install when you need 12-stem separation. DeFormer is CC-BY-NC 4.0; see THIRD_PARTY.md.
+Optional DeFormer is not part of these locked sets. Install the pinned commit from [docs/INSTALL.md](../docs/INSTALL.md#optional-deformer-12-stems) with `--no-deps` into the same virtualenv after the locked install when you need 12-stem separation. DeFormer is CC-BY-NC 4.0; see THIRD_PARTY.md.

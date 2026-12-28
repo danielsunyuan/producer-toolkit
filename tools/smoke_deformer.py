@@ -1,4 +1,4 @@
-"""Opt-in real DeFormer CPU inference on generated audio; no music-quality claim."""
+"""Opt-in real DeFormer inference on generated audio; no music-quality claim."""
 import hashlib
 import json
 import os
@@ -15,6 +15,8 @@ from producer_toolkit.limits import public_message
 from producer_toolkit.processor import DEFORMER_STEM_NAMES
 from producer_toolkit.runtime import process_environment
 
+device = sys.argv[1] if len(sys.argv) > 1 else "cpu"
+model = os.environ.get("PTK_DEFORMER_SMOKE_MODEL")
 results = []
 with tempfile.TemporaryDirectory(prefix="ptk-deformer-smoke-") as folder:
     root = Path(folder)
@@ -27,11 +29,10 @@ with tempfile.TemporaryDirectory(prefix="ptk-deformer-smoke-") as folder:
     command = [
         sys.executable, "-m", "producer_toolkit", str(source),
         "-s", "--engine", "deformer", "-n", "12", "--no-analysis",
-        "--deformer-model", os.environ.get("PTK_DEFORMER_SMOKE_MODEL", "s"),
-        "-o", str(output),
+        "--device", device, "-o", str(output),
     ]
-    if os.environ.get("PTK_DEFORMER_CKPT"):
-        command += ["--ckpt", os.environ["PTK_DEFORMER_CKPT"]]
+    if model:
+        command += ["--deformer-model", model]
     started = time.monotonic()
     log = root / "deformer.log"
     with log.open("w", encoding="utf-8") as stream:
@@ -42,13 +43,6 @@ with tempfile.TemporaryDirectory(prefix="ptk-deformer-smoke-") as folder:
     if result.returncode:
         text = public_message(log.read_text(encoding="utf-8", errors="replace")[-8000:])
         print(text)
-        if result.returncode in (-9, 137) or "SIGKILL" in text:
-            print(
-                "DeFormer smoke was killed (often Linux OOM). "
-                "Weights load in under 1 GiB, but CPU inference can need >14 GiB RSS. "
-                "Retry on a GPU host with --device cuda/mps, or raise the memory limit.",
-                flush=True,
-            )
         raise SystemExit(result.returncode)
     stems = output / (source.stem + "_deformer_stems")
     for name in DEFORMER_STEM_NAMES:
@@ -61,6 +55,7 @@ with tempfile.TemporaryDirectory(prefix="ptk-deformer-smoke-") as folder:
     assert hashlib.sha256(source.read_bytes()).hexdigest() == original
     results.append({
         "engine": "deformer",
+        "device": device,
         "stems": 12,
         "seconds": round(time.monotonic() - started, 2),
         "decoded_aligned_finite": True,
@@ -68,4 +63,4 @@ with tempfile.TemporaryDirectory(prefix="ptk-deformer-smoke-") as folder:
         "model": manifest["model"],
     })
     print(json.dumps(results[-1]), flush=True)
-print("Real DeFormer CPU smoke passed; generated fixture only.")
+print(f"Real DeFormer {device} smoke passed; generated fixture only.")

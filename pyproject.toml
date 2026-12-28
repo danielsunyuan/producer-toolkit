@@ -39,7 +39,8 @@ dependencies = [
 
 [project.optional-dependencies]
 deformer = [
-    "deformer @ git+https://github.com/facebookresearch/DeFormer.git",
+    "deformer @ git+https://github.com/facebookresearch/DeFormer.git@23e0b72043e043aa1e42f971c7fc40c1489ec874",
+    "huggingface-hub>=0.23.0",
 ]
 
 [project.scripts]

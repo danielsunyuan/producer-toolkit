@@ -1,9 +1,12 @@
 """Offline regression for optional DeFormer 12-stem separation."""
+import hashlib
 import json
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
@@ -11,9 +14,11 @@ import soundfile as sf
 
 from producer_toolkit.cli import main
 from producer_toolkit.processor import DEFORMER_STEM_NAMES
+from producer_toolkit.processor import deformer_processor
 from producer_toolkit.processor.deformer_processor import (
     RELEASE_CHECKPOINTS,
     extract_stems,
+    require_deformer,
     resolve_checkpoint,
 )
 
@@ -33,6 +38,10 @@ class DeformerWorkflowTests(unittest.TestCase):
         self.sentinel.write_bytes(b"never delete me")
         self.ckpt = self.root / "deformer_s.pt"
         self.ckpt.write_bytes(b"fixture-checkpoint")
+        environment = patch.dict(os.environ, {"PTK_CACHE_DIR": str(self.root / "cache")})
+        environment.start()
+        self.addCleanup(environment.stop)
+        os.environ.pop("PTK_DEFORMER_CKPT", None)
 
     def assert_preserved(self):
         self.assertEqual(self.source.read_bytes(), self.original)
@@ -42,6 +51,7 @@ class DeformerWorkflowTests(unittest.TestCase):
     def fake_deformer(self, command, **kwargs):
         self.assertEqual(command[1:3], ["-m", "deformer.cli"])
         self.assertIn("--ckpt", command)
+        self.assertIn("--low-memory", command)
         out = Path(command[command.index("-o") + 1])
         destination = out / self.source.stem
         destination.mkdir(parents=True)
@@ -80,7 +90,7 @@ class DeformerWorkflowTests(unittest.TestCase):
     @patch("producer_toolkit.processor.deformer_processor.require_deformer")
     @patch("producer_toolkit.processor.deformer_processor.subprocess.run", side_effect=subprocess.CalledProcessError(1, "deformer"))
     def test_failed_subprocess_preserves_files(self, run, require):
-        with self.assertRaises(subprocess.CalledProcessError):
+        with self.assertRaisesRegex(RuntimeError, "DeFormer separation failed"):
             extract_stems(self.source, self.output, analyze_features=False, ckpt=self.ckpt)
         self.assert_preserved()
 
@@ -112,8 +122,14 @@ class DeformerWorkflowTests(unittest.TestCase):
             self.assertTrue((stems / "e_guitar.wav").is_file())
             self.assertIn("deformer.cli", run.call_args.args[0])
 
+        for count in (["-n", "4"], ["-n4"], ["--num=2"]):
+            with self.assertRaises(SystemExit) as raised:
+                main([str(self.source), "-s", "--engine", "deformer", *count, "-o", str(self.root / "bad")])
+            self.assertEqual(raised.exception.code, 2)
+        self.assertFalse((self.root / "bad").exists())
+
         with self.assertRaises(SystemExit) as raised:
-            main([str(self.source), "-s", "--engine", "deformer", "-n", "4", "-o", str(self.root / "bad")])
+            main([str(self.source), "-s", "--deformer-model=m", "-o", str(self.root / "bad")])
         self.assertEqual(raised.exception.code, 2)
 
         with self.assertRaises(SystemExit) as raised:
@@ -144,3 +160,64 @@ class DeformerWorkflowTests(unittest.TestCase):
         self.assertEqual(self.source.read_bytes(), silent_bytes)
         self.assertEqual(self.sentinel.read_bytes(), b"never delete me")
         self.assertEqual(list(self.output.iterdir()), [self.sentinel])
+
+    def test_old_deformer_build_is_rejected(self):
+        package = self.root / "deformer"
+        package.mkdir()
+        spec = SimpleNamespace(submodule_search_locations=[str(package)])
+        with patch("producer_toolkit.processor.deformer_processor.importlib.util.find_spec", return_value=spec):
+            with self.assertRaisesRegex(RuntimeError, "low-memory"):
+                require_deformer()
+            (package / "low_memory.py").write_text("")
+            require_deformer()
+
+    @patch("producer_toolkit.processor.deformer_processor.require_deformer")
+    def test_multichannel_input_is_rejected(self, require):
+        sf.write(str(self.source), np.tile(np.sin(np.arange(4410) * 0.1)[:, None], (1, 6)), 44100)
+        with patch("producer_toolkit.processor.deformer_processor.subprocess.run") as run:
+            with self.assertRaisesRegex(ValueError, "stereo"):
+                extract_stems(self.source, self.output, analyze_features=False, ckpt=self.ckpt)
+            run.assert_not_called()
+
+    def test_missing_package_stops_before_downloading_audio(self):
+        with patch("producer_toolkit.processor.deformer_processor.importlib.util.find_spec", return_value=None), \
+             patch("producer_toolkit.downloader.download.download_audio") as download:
+            code = main(["https://example.com/video", "-s", "--engine", "deformer", "-o", str(self.root / "url")])
+        self.assertEqual(code, 1)
+        download.assert_not_called()
+        self.assertFalse((self.root / "url").exists())
+
+    def test_checkpoint_precedence(self):
+        os.environ["PTK_DEFORMER_CKPT"] = str(self.ckpt)
+        self.assertEqual(resolve_checkpoint(), self.ckpt.resolve())
+        self.assertIsNone(deformer_processor.local_checkpoint(model="m"))
+        os.environ["PTK_DEFORMER_CKPT"] = str(self.root / "missing.pt")
+        self.assertEqual(resolve_checkpoint(ckpt=self.ckpt), self.ckpt.resolve())
+        with self.assertRaisesRegex(FileNotFoundError, "checkpoint not found"):
+            resolve_checkpoint()
+
+    def test_release_download_is_pinned_verified_and_cached(self):
+        content = b"release weights"
+        digest = hashlib.sha256(content).hexdigest()
+
+        def download(repo, filename, revision, local_dir):
+            self.assertEqual(repo, deformer_processor.HF_REPO)
+            self.assertEqual(revision, deformer_processor.HF_REVISION)
+            path = Path(local_dir) / filename
+            path.write_bytes(content)
+            return str(path)
+
+        with patch.dict(deformer_processor.CHECKPOINT_SHA256, {"deformer_m.pt": digest}), \
+             patch("huggingface_hub.hf_hub_download", side_effect=download) as fetch:
+            path = resolve_checkpoint(model="m")
+            self.assertEqual(path.name, "deformer_m.pt")
+            self.assertEqual(resolve_checkpoint(model="m"), path)
+            fetch.assert_called_once()
+            path.write_bytes(b"corrupted")
+            with self.assertRaisesRegex(RuntimeError, "SHA-256"):
+                resolve_checkpoint(model="m")
+
+    def test_download_failure_explains_fallback(self):
+        with patch("huggingface_hub.hf_hub_download", side_effect=OSError("offline")):
+            with self.assertRaisesRegex(RuntimeError, "--ckpt"):
+                resolve_checkpoint()
